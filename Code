@@ -1,0 +1,332 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <ctype.h>
+
+#define LIGHT_POWER 0.100
+#define FAN_POWER 0.075
+#define AC_POWER 1.500
+#define TV_POWER 0.100
+
+#define PASSWORD "1234"
+
+int readInt(char message[], int min, int max) {
+    char input[100];
+    char *end;
+    long value;
+
+    while (1) {
+        printf("%s", message);
+
+        if (fgets(input, sizeof(input), stdin) == NULL)
+            continue;
+
+        value = strtol(input, &end, 10);
+
+        while (isspace((unsigned char)*end))
+            end++;
+
+        if (end == input || *end != '\0' ||
+            value < min || value > max) {
+            printf("Invalid input! Enter a value between %d and %d.\n",
+                   min, max);
+        } else {
+            return (int)value;
+        }
+    }
+}
+
+double readDouble(char message[], double min, double max) {
+    char input[100];
+    char *end;
+    double value;
+
+    while (1) {
+        printf("%s", message);
+
+        if (fgets(input, sizeof(input), stdin) == NULL)
+            continue;
+
+        value = strtod(input, &end);
+
+        while (isspace((unsigned char)*end))
+            end++;
+
+        if (end == input || *end != '\0' ||
+            value < min || value > max) {
+            printf("Invalid input! Enter a value between %.2f and %.2f.\n",
+                   min, max);
+        } else {
+            return value;
+        }
+    }
+}
+
+void controlDevice(char name[], int *status, int *count) {
+    int choice;
+
+    printf("\n===== CONTROL %s =====", name);
+    printf("\n1. Turn ON");
+    printf("\n2. Turn OFF");
+
+    choice = readInt("\nEnter choice: ", 1, 2);
+
+    if (choice == 1) {
+        if (*status == 0) {
+            *status = 1;
+            (*count)++;
+            printf("\n%s turned ON successfully!", name);
+        } else {
+            printf("\n%s is already ON!", name);
+        }
+    } else {
+        if (*status == 1) {
+            *status = 0;
+            printf("\n%s turned OFF successfully!", name);
+        } else {
+            printf("\n%s is already OFF!", name);
+        }
+    }
+}
+
+double calculateEnergy(int light, int fan,
+                       int ac, int tv, int fanSpeed) {
+
+    double energy = 0;
+
+    if (light)
+        energy += LIGHT_POWER;
+
+    if (fan)
+        energy += FAN_POWER * fanSpeed / 5.0;
+
+    if (ac)
+        energy += AC_POWER;
+
+    if (tv)
+        energy += TV_POWER;
+
+    return energy;
+}
+
+void showStatus(int light, int fan, int ac,
+                int tv, int fanSpeed, int temperature) {
+
+    printf("\n\n======= DEVICE STATUS =======");
+
+    printf("\nLight: %s", light ? "ON" : "OFF");
+    printf("\nFan: %s", fan ? "ON" : "OFF");
+
+    if (fan)
+        printf(" | Speed: %d/5", fanSpeed);
+
+    printf("\nAC: %s", ac ? "ON" : "OFF");
+
+    if (ac)
+        printf(" | Temperature: %d C", temperature);
+
+    printf("\nTV: %s", tv ? "ON" : "OFF");
+
+    printf("\n=============================");
+}
+
+int main() {
+
+    int light = 0, fan = 0, ac = 0, tv = 0;
+    int fanSpeed = 0;
+    int temperature = 24;
+    int choice, loginAttempts = 0;
+    int running = 1;
+
+    int lightCount = 0, fanCount = 0;
+    int acCount = 0, tvCount = 0;
+
+    double units, daily, monthly;
+    double tariff = 8.0;
+    double bill;
+
+    char password[100];
+
+    printf("\n==================================");
+    printf("\n      SMART HOME AUTOMATION");
+    printf("\n       & ENERGY MANAGEMENT");
+    printf("\n==================================");
+
+    // PASSWORD AUTHENTICATION
+
+    while (loginAttempts < 3) {
+
+        printf("\n\nEnter Password: ");
+
+        if (fgets(password, sizeof(password), stdin) == NULL)
+            continue;
+
+        password[strcspn(password, "\n")] = '\0';
+
+        if (strcmp(password, PASSWORD) == 0) {
+            printf("\nLogin Successful!");
+            break;
+        }
+
+        loginAttempts++;
+        printf("\nIncorrect Password!");
+
+        if (loginAttempts < 3)
+            printf(" Attempts remaining: %d", 3 - loginAttempts);
+    }
+
+    if (loginAttempts == 3) {
+        printf("\nAccess Denied!");
+        return 0;
+    }
+
+    while (running) {
+
+        printf("\n\n==================================");
+        printf("\n         SMART HOME MENU");
+        printf("\n==================================");
+
+        printf("\n1. Control Light");
+        printf("\n2. Control Fan");
+        printf("\n3. Control AC");
+        printf("\n4. Control Television");
+        printf("\n5. View Device Status");
+        printf("\n6. Electricity Consumption");
+        printf("\n7. Home Energy Report");
+        printf("\n8. Set Electricity Tariff");
+        printf("\n9. Exit");
+
+        printf("\n==================================");
+
+        choice = readInt("\nEnter your choice: ", 1, 9);
+
+        switch (choice) {
+
+            case 1:
+                controlDevice("LIGHT", &light, &lightCount);
+                break;
+
+            case 2:
+                controlDevice("FAN", &fan, &fanCount);
+
+                if (fan) {
+                    fanSpeed = readInt(
+                        "\nSet Fan Speed (1-5): ", 1, 5
+                    );
+                } else {
+                    fanSpeed = 0;
+                }
+                break;
+
+            case 3:
+                controlDevice("AIR CONDITIONER", &ac, &acCount);
+
+                if (ac) {
+                    temperature = readInt(
+                        "\nSet AC Temperature (16-30 C): ",
+                        16, 30
+                    );
+                }
+                break;
+
+            case 4:
+                controlDevice("TELEVISION", &tv, &tvCount);
+                break;
+
+            case 5:
+                showStatus(light, fan, ac, tv,
+                           fanSpeed, temperature);
+                break;
+
+            case 6:
+
+                units = calculateEnergy(
+                    light, fan, ac, tv, fanSpeed
+                );
+
+                printf("\n===== ENERGY CONSUMPTION =====");
+                printf("\nHourly Usage: %.3f kWh", units);
+                printf("\nDaily Estimate: %.3f kWh", units * 24);
+                printf("\nMonthly Estimate: %.3f kWh",
+                       units * 24 * 30);
+
+                break;
+
+            case 7:
+
+                units = calculateEnergy(
+                    light, fan, ac, tv, fanSpeed
+                );
+
+                daily = units * 24;
+                monthly = daily * 30;
+                bill = monthly * tariff;
+
+                printf("\n\n======= HOME ENERGY REPORT =======");
+
+                printf("\nActive Appliances: %d",
+                       light + fan + ac + tv);
+
+                printf("\nInactive Appliances: %d",
+                       4 - (light + fan + ac + tv));
+
+                printf("\n\n--- Appliance Switch-on Counts ---");
+
+                printf("\nLight: %d", lightCount);
+                printf("\nFan: %d", fanCount);
+                printf("\nAC: %d", acCount);
+                printf("\nTV: %d", tvCount);
+
+                printf("\n\n--- Electricity Details ---");
+
+                printf("\nHourly Usage: %.3f kWh", units);
+                printf("\nDaily Usage: %.3f kWh", daily);
+                printf("\nMonthly Usage: %.3f kWh", monthly);
+
+                printf("\nElectricity Rate: Rs. %.2f/unit", tariff);
+
+                printf("\nEstimated Monthly Bill: Rs. %.2f",
+                       bill);
+
+                printf("\n\n--- ENERGY SAVING TIPS ---");
+
+                if (ac && temperature < 24)
+                    printf("\n- Set AC to 24-26 C to save energy.");
+
+                if (fan && fanSpeed > 3)
+                    printf("\n- Reduce fan speed when possible.");
+
+                if (light || fan || ac || tv)
+                    printf("\n- Switch OFF appliances when not in use.");
+
+                if (!light && !fan && !ac && !tv)
+                    printf("\n- Great! All appliances are OFF.");
+
+                printf("\n==================================");
+
+                break;
+
+            case 8:
+
+                tariff = readDouble(
+                    "\nEnter electricity rate (Rs/unit): ",
+                    0.01, 1000.0
+                );
+
+                printf("\nElectricity tariff updated!");
+
+                break;
+
+            case 9:
+
+                printf("\n\nThank you for using");
+                printf("\nSMART HOME AUTOMATION SYSTEM!");
+                printf("\nStay Smart, Save Energy!");
+                running = 0;
+
+                break;
+        }
+    }
+
+    return 0;
+}
